@@ -1323,6 +1323,8 @@ export function ProviderForm({
       >
         {!initialData && (
           <ProviderPresetSelector
+            appId={appId}
+            providerId={providerId}
             selectedPresetId={selectedPresetId}
             groupedPresets={groupedPresets}
             categoryKeys={categoryKeys}

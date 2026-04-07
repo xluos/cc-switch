@@ -25,6 +25,11 @@ pub fn get_codex_auth_path() -> PathBuf {
     get_codex_config_dir().join("auth.json")
 }
 
+/// 获取指定 Codex provider 的独立 auth 快照路径
+pub fn get_codex_provider_auth_path(provider_id: &str) -> PathBuf {
+    get_codex_provider_paths(provider_id, None).0
+}
+
 /// 获取 Codex config.toml 路径
 pub fn get_codex_config_path() -> PathBuf {
     get_codex_config_dir().join("config.toml")
@@ -57,6 +62,27 @@ pub fn delete_codex_provider_config(
     delete_file(&auth_path).ok();
     delete_file(&config_path).ok();
 
+    Ok(())
+}
+
+/// 为指定 provider 写入独立的 Codex auth 快照。
+pub fn write_codex_provider_auth_snapshot(
+    provider_id: &str,
+    auth: &Value,
+) -> Result<(), AppError> {
+    let auth_path = get_codex_provider_auth_path(provider_id);
+    if let Some(parent) = auth_path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| AppError::io(parent, e))?;
+    }
+    write_json_file(&auth_path, auth)
+}
+
+/// 删除指定 provider 的独立 Codex auth 快照。
+pub fn delete_codex_provider_auth_snapshot(provider_id: &str) -> Result<(), AppError> {
+    let auth_path = get_codex_provider_auth_path(provider_id);
+    if auth_path.exists() {
+        delete_file(&auth_path)?;
+    }
     Ok(())
 }
 

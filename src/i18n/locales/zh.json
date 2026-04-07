@@ -969,7 +969,12 @@
     "label": "预设供应商",
     "custom": "自定义配置",
     "other": "其他",
-    "hint": "选择预设后可继续调整下方字段。"
+    "hint": "选择预设后可继续调整下方字段。",
+    "codexOfficialQuotaHint": "展示当前 OpenAI Official 登录下的剩余百分比与重置时间",
+    "codexOfficialQuotaLoading": "正在查询额度…",
+    "codexOfficialQuotaNotFound": "未检测到 Codex 官方登录信息，请先完成官方登录后再查看额度。",
+    "codexOfficialQuotaEmpty": "当前没有可展示的额度窗口。",
+    "codexOfficialQuotaUpdated": "最近更新 {{time}}"
   },
   "usage": {
     "title": "使用统计",

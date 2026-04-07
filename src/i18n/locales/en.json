@@ -969,7 +969,12 @@
     "label": "Provider Preset",
     "custom": "Custom Configuration",
     "other": "Other",
-    "hint": "You can continue to adjust the fields below after selecting a preset."
+    "hint": "You can continue to adjust the fields below after selecting a preset.",
+    "codexOfficialQuotaHint": "Show remaining percentage and reset time for the current OpenAI Official login",
+    "codexOfficialQuotaLoading": "Loading quota…",
+    "codexOfficialQuotaNotFound": "No Codex official login was detected. Complete the official login flow first to view quota.",
+    "codexOfficialQuotaEmpty": "No quota windows are available to display right now.",
+    "codexOfficialQuotaUpdated": "Updated {{time}}"
   },
   "usage": {
     "title": "Usage Statistics",

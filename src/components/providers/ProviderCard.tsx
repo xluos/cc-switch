@@ -345,11 +345,15 @@ export function ProviderCard({
           </div>
         </div>
 
-        <div className="flex items-center ml-auto min-w-0 gap-3">
+        <div className="ml-auto flex min-w-0 items-center">
           <div className="ml-auto">
             <div className="flex items-center gap-1">
               {isOfficial ? (
-                <SubscriptionQuotaFooter appId={appId} inline={true} />
+                <SubscriptionQuotaFooter
+                  appId={appId}
+                  providerId={provider.id}
+                  inline={true}
+                />
               ) : hasMultiplePlans ? (
                 <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
                   <span className="font-medium">
@@ -392,8 +396,7 @@ export function ProviderCard({
               )}
             </div>
           </div>
-
-          <div className="flex items-center gap-1.5 flex-shrink-0 opacity-0 pointer-events-none group-hover:opacity-100 group-focus-within:opacity-100 group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity duration-200">
+          <div className="pointer-events-none flex max-w-0 items-center gap-1.5 overflow-hidden opacity-0 transition-[max-width,margin,opacity] group-hover:pointer-events-auto group-focus-within:pointer-events-auto group-hover:ml-3 group-focus-within:ml-3 group-hover:mr-4 group-focus-within:mr-4 group-hover:max-w-[320px] group-focus-within:max-w-[320px] group-hover:opacity-100 group-focus-within:opacity-100">
             <ProviderActions
               appId={appId}
               isCurrent={isCurrent}

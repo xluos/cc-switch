@@ -435,14 +435,17 @@ type CodexCredentials = (
     Option<String>,
 );
 
-/// 读取 Codex OAuth 凭据
+/// 读取 Codex OAuth 凭据。
 ///
-/// 按优先级尝试以下来源：
-/// 1. macOS Keychain (service: "Codex Auth")
-/// 2. 凭据文件 ~/.codex/auth.json
+/// - 当传入 provider_id 时，只读取该 provider 独立保存的 auth 快照
+/// - 未传入 provider_id 时，回退到全局 Codex 登录态（Keychain / ~/.codex/auth.json）
 ///
 /// 仅 auth_mode == "chatgpt" (OAuth) 时有效，API key 模式不支持用量查询。
-fn read_codex_credentials() -> CodexCredentials {
+fn read_codex_credentials(provider_id: Option<&str>) -> CodexCredentials {
+    if let Some(provider_id) = provider_id {
+        return read_codex_credentials_from_provider_file(provider_id);
+    }
+
     #[cfg(target_os = "macos")]
     {
         if let Some(result) = read_codex_credentials_from_keychain() {
@@ -451,6 +454,33 @@ fn read_codex_credentials() -> CodexCredentials {
     }
 
     read_codex_credentials_from_file()
+}
+
+fn read_codex_credentials_from_provider_file(provider_id: &str) -> CodexCredentials {
+    let auth_path = crate::codex_config::get_codex_provider_auth_path(provider_id);
+
+    if !auth_path.exists() {
+        return (
+            None,
+            None,
+            CredentialStatus::NotFound,
+            Some(format!("Provider-specific Codex auth snapshot not found: {}", auth_path.display())),
+        );
+    }
+
+    let content = match std::fs::read_to_string(&auth_path) {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                None,
+                None,
+                CredentialStatus::ParseError,
+                Some(format!("Failed to read provider Codex auth file: {e}")),
+            );
+        }
+    };
+
+    parse_codex_credentials_json(&content)
 }
 
 /// 从 macOS Keychain 读取 Codex 凭据
@@ -1176,7 +1206,10 @@ async fn query_gemini_quota(access_token: &str) -> SubscriptionQuota {
 // ── 入口函数 ──────────────────────────────────────────────
 
 /// 查询指定 CLI 工具的官方订阅额度
-pub async fn get_subscription_quota(tool: &str) -> Result<SubscriptionQuota, String> {
+pub async fn get_subscription_quota(
+    tool: &str,
+    provider_id: Option<&str>,
+) -> Result<SubscriptionQuota, String> {
     match tool {
         "claude" => {
             let (token, status, message) = read_claude_credentials();
@@ -1209,7 +1242,7 @@ pub async fn get_subscription_quota(tool: &str) -> Result<SubscriptionQuota, Str
             }
         }
         "codex" => {
-            let (token, account_id, status, message) = read_codex_credentials();
+            let (token, account_id, status, message) = read_codex_credentials(provider_id);
 
             match status {
                 CredentialStatus::NotFound => Ok(SubscriptionQuota::not_found("codex")),

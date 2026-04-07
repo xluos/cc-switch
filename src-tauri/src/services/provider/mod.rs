@@ -930,6 +930,14 @@ base_url = "http://localhost:8080"
 }
 
 impl ProviderService {
+    fn sync_codex_provider_auth_snapshot(provider: &Provider) -> Result<(), AppError> {
+        let auth = provider
+            .settings_config
+            .get("auth")
+            .ok_or_else(|| AppError::Config("Codex 供应商配置缺少 'auth' 字段".to_string()))?;
+        crate::codex_config::write_codex_provider_auth_snapshot(&provider.id, auth)
+    }
+
     fn normalize_provider_if_claude(app_type: &AppType, provider: &mut Provider) {
         if matches!(app_type, AppType::Claude) {
             let mut v = provider.settings_config.clone();
@@ -1007,6 +1015,10 @@ impl ProviderService {
             Self::set_provider_live_config_managed(&mut provider, add_to_live);
         }
 
+        if matches!(app_type, AppType::Codex) {
+            Self::sync_codex_provider_auth_snapshot(&provider)?;
+        }
+
         // Save to database
         state.db.save_provider(app_type.as_str(), &provider)?;
 
@@ -1057,6 +1069,13 @@ impl ProviderService {
         Self::normalize_provider_if_claude(&app_type, &mut provider);
         Self::validate_provider_settings(&app_type, &provider)?;
         normalize_provider_common_config_for_storage(state.db.as_ref(), &app_type, &mut provider)?;
+
+        if matches!(app_type, AppType::Codex) {
+            Self::sync_codex_provider_auth_snapshot(&provider)?;
+            if provider_id_changed {
+                crate::codex_config::delete_codex_provider_auth_snapshot(&original_id)?;
+            }
+        }
 
         if provider_id_changed {
             if !app_type.is_additive_mode() {
@@ -1242,6 +1261,10 @@ impl ProviderService {
     /// 同时检查本地 settings 和数据库的当前供应商，防止删除任一端正在使用的供应商。
     /// 对于累加模式应用（OpenCode, OpenClaw），可以随时删除任意供应商，同时从 live 配置中移除。
     pub fn delete(state: &AppState, app_type: AppType, id: &str) -> Result<(), AppError> {
+        if matches!(app_type, AppType::Codex) {
+            let _ = crate::codex_config::delete_codex_provider_auth_snapshot(id);
+        }
+
         // Additive mode apps - no current provider concept
         if app_type.is_additive_mode() {
             // Single DB read shared across all additive-mode sub-paths below.

@@ -4,9 +4,11 @@ import { useTranslation } from "react-i18next";
 import type { AppId } from "@/lib/api";
 import { useSubscriptionQuota } from "@/lib/query/subscription";
 import type { QuotaTier } from "@/types/subscription";
+import { Badge } from "@/components/ui/badge";
 
 interface SubscriptionQuotaFooterProps {
   appId: AppId;
+  providerId?: string;
   inline?: boolean;
 }
 
@@ -29,6 +31,13 @@ export function utilizationColor(utilization: number): string {
   if (utilization >= 90) return "text-red-500 dark:text-red-400";
   if (utilization >= 70) return "text-orange-500 dark:text-orange-400";
   return "text-green-600 dark:text-green-400";
+}
+
+function remainingColor(remaining: number): string {
+  if (remaining <= 10) return "bg-red-500";
+  if (remaining <= 30) return "bg-orange-500";
+  if (remaining <= 60) return "bg-amber-500";
+  return "bg-emerald-500";
 }
 
 /** 计算倒计时的纯时间字符串，如 "2h30m"、"3d12h" */
@@ -58,8 +67,8 @@ function formatResetTime(
   return t("subscription.resetsIn", { time });
 }
 
-/** 不需要在 inline 模式显示的 tier */
-const HIDDEN_INLINE_TIERS = new Set(["seven_day_sonnet"]);
+/** inline 模式只显示的官方 tier */
+const INLINE_TIER_ORDER = ["five_hour", "seven_day"] as const;
 
 /** 格式化相对时间（与 UsageFooter 一致） */
 function formatRelativeTime(
@@ -76,8 +85,59 @@ function formatRelativeTime(
   return t("usage.daysAgo", { count: Math.floor(diff / 86400) });
 }
 
+function formatTierResetTime(tier: QuotaTier, language: string): string | null {
+  if (!tier.resetsAt) return null;
+  const date = new Date(tier.resetsAt);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const locale =
+    language === "zh" ? "zh-CN" : language === "ja" ? "ja-JP" : "en-US";
+
+  if (tier.name === "five_hour") {
+    return new Intl.DateTimeFormat(locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(date);
+  }
+
+  if (tier.name === "seven_day") {
+    if (language === "zh") {
+      const parts = new Intl.DateTimeFormat("zh-CN", {
+        month: "numeric",
+        day: "numeric",
+      })
+        .formatToParts(date)
+        .reduce(
+          (acc, part) => {
+            if (part.type === "month") acc.month = part.value;
+            if (part.type === "day") acc.day = part.value;
+            return acc;
+          },
+          { month: "", day: "" },
+        );
+      return `${parts.month}月${parts.day}日`;
+    }
+
+    if (language === "ja") {
+      return new Intl.DateTimeFormat("ja-JP", {
+        month: "numeric",
+        day: "numeric",
+      }).format(date);
+    }
+
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+    }).format(date);
+  }
+
+  return countdownStr(tier.resetsAt);
+}
+
 const SubscriptionQuotaFooter: React.FC<SubscriptionQuotaFooterProps> = ({
   appId,
+  providerId,
   inline = false,
 }) => {
   const { t } = useTranslation();
@@ -85,7 +145,7 @@ const SubscriptionQuotaFooter: React.FC<SubscriptionQuotaFooterProps> = ({
     data: quota,
     isFetching: loading,
     refetch,
-  } = useSubscriptionQuota(appId, true);
+  } = useSubscriptionQuota(appId, true, providerId);
 
   // 定期更新相对时间显示
   const [now, setNow] = React.useState(Date.now());
@@ -192,12 +252,22 @@ const SubscriptionQuotaFooter: React.FC<SubscriptionQuotaFooterProps> = ({
 
   // ── inline 模式：紧凑两行显示 ──
   if (inline) {
+    const inlineTiers = INLINE_TIER_ORDER.map((name) =>
+      tiers.find((tier) => tier.name === name),
+    ).filter((tier): tier is QuotaTier => Boolean(tier));
+
+    if (inlineTiers.length === 0) return null;
+
     return (
-      <div className="flex flex-col items-end gap-1 text-xs whitespace-nowrap flex-shrink-0">
-        {/* 第一行：查询时间 + 刷新 */}
-        <div className="flex items-center gap-2 justify-end">
-          <span className="text-[10px] text-muted-foreground/70 flex items-center gap-1">
-            <Clock size={10} />
+      <div className="flex flex-col gap-1.5 text-xs flex-shrink-0">
+        <div className="space-y-1">
+          {inlineTiers.map((tier) => (
+            <TierBadge key={tier.name} tier={tier} />
+          ))}
+        </div>
+        <div className="flex items-center justify-end gap-1.5 text-[10px] text-muted-foreground/70">
+          <Clock size={10} />
+          <span>
             {quota.queriedAt
               ? formatRelativeTime(quota.queriedAt, now, t)
               : t("usage.never", { defaultValue: "从未更新" })}
@@ -208,20 +278,11 @@ const SubscriptionQuotaFooter: React.FC<SubscriptionQuotaFooterProps> = ({
               refetch();
             }}
             disabled={loading}
-            className="p-1 rounded hover:bg-muted transition-colors disabled:opacity-50 flex-shrink-0 text-muted-foreground"
+            className="inline-flex h-5 w-5 items-center justify-center rounded hover:bg-muted transition-colors disabled:opacity-50 text-muted-foreground"
             title={t("subscription.refresh")}
           >
-            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
+            <RefreshCw size={11} className={loading ? "animate-spin" : ""} />
           </button>
-        </div>
-
-        {/* 第二行：各 tier 使用百分比 */}
-        <div className="flex items-center gap-2">
-          {tiers
-            .filter((tier) => !HIDDEN_INLINE_TIERS.has(tier.name))
-            .map((tier) => (
-              <TierBadge key={tier.name} tier={tier} t={t} />
-            ))}
         </div>
       </div>
     );
@@ -282,27 +343,41 @@ const SubscriptionQuotaFooter: React.FC<SubscriptionQuotaFooterProps> = ({
 /** inline 模式下的单个 tier 显示 */
 export const TierBadge: React.FC<{
   tier: QuotaTier;
-  t: (key: string, options?: Record<string, unknown>) => string;
-}> = ({ tier, t }) => {
-  const label = TIER_I18N_KEYS[tier.name]
-    ? t(TIER_I18N_KEYS[tier.name])
-    : tier.name;
-  const countdown = countdownStr(tier.resetsAt);
+  t?: (key: string, options?: Record<string, unknown>) => string;
+}> = ({ tier }) => {
+  const { i18n } = useTranslation();
+  const label =
+    tier.name === "five_hour" ? "5h" : tier.name === "seven_day" ? "7d" : tier.name;
+  const remaining = Math.max(0, 100 - tier.utilization);
+  const resetTime = formatTierResetTime(tier, i18n.language);
+  const badgeClass =
+    tier.name === "five_hour"
+      ? "shrink-0 rounded px-[2px] py-[0px] text-center text-[9px] font-medium bg-indigo-100 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-300"
+      : "shrink-0 rounded px-[2px] py-[0px] text-center text-[9px] font-medium bg-emerald-100 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-300";
 
   return (
-    <div className="flex items-center gap-0.5">
-      <span className="text-gray-500 dark:text-gray-400">{label}:</span>
-      <span
-        className={`font-semibold tabular-nums ${utilizationColor(tier.utilization)}`}
-      >
-        {t("subscription.utilization", { value: Math.round(tier.utilization) })}
-      </span>
-      {countdown && (
-        <span className="text-muted-foreground/60 ml-0.5 flex items-center gap-px">
-          <Clock size={10} />
-          {countdown}
+    <div className="flex items-center gap-1.5">
+      <Badge variant="secondary" className={badgeClass}>
+        {label}
+      </Badge>
+      <div className="w-[54px] shrink-0">
+        <div className="h-1.5 overflow-hidden rounded-full bg-accent">
+          <div
+            className={`h-full rounded-full transition-[width] ${remainingColor(remaining)}`}
+            style={{ width: `${Math.round(remaining)}%` }}
+          />
+        </div>
+      </div>
+      <div className="flex w-[42px] shrink-0 flex-col items-end leading-none">
+        <span className="text-[11px] font-semibold tabular-nums text-foreground">
+          {Math.round(remaining)}%
         </span>
-      )}
+        {resetTime && (
+          <span className="mt-0.5 text-[10px] text-muted-foreground/75">
+            {resetTime}
+          </span>
+        )}
+      </div>
     </div>
   );
 };

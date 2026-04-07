@@ -969,7 +969,12 @@
     "label": "プロバイダータイプ",
     "custom": "カスタム設定",
     "other": "その他",
-    "hint": "プリセットを選んだ後でも、下のフィールドで調整できます。"
+    "hint": "プリセットを選んだ後でも、下のフィールドで調整できます。",
+    "codexOfficialQuotaHint": "現在の OpenAI Official ログインの残量パーセンテージとリセット時刻を表示します",
+    "codexOfficialQuotaLoading": "利用枠を確認中…",
+    "codexOfficialQuotaNotFound": "Codex の公式ログインが見つかりません。先に公式ログインを完了してください。",
+    "codexOfficialQuotaEmpty": "表示できる利用枠ウィンドウがありません。",
+    "codexOfficialQuotaUpdated": "{{time}} に更新"
   },
   "usage": {
     "title": "利用統計",
